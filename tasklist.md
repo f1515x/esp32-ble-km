@@ -16,6 +16,10 @@
 
 - [1797487315] 遇到的问题：直接运行 `esptool` 默认自动复位烧录时，板子返回 `Wrong boot mode detected (0x13)! The chip needs to be in download mode.`。通用解决步骤：手动让板子进下载模式（按住 `BOOT` 不放 → 短按一下 `EN` 松开 → 再松开 `BOOT`），然后用 `esptool --before no-reset --after hard-reset write-flash --erase-all ...` 在单次连接内完成擦除与烧录。
 
+## 问题5及解决模板：iPhone 取消配对（unpair）后搜不到 ESP32
+
+- [1797496251] 遇到的问题：iPhone 里点“忽略此设备”后，ESP32 还留着旧的配对记录（存在闪存里），导致 iPhone 搜不到或连不上。通用解决步骤：固件里加 unpair 串口命令（调用 NimBLEDevice::deleteAllBonds() 后重启），之后运行 .\send_cmd.ps1 unpair 清掉配对；iPhone 端同时关再开蓝牙，再到“设置 → 蓝牙”重新配对。改固件走 GitHub CI 编译，用 gh run download 取产物（gh 不在 PATH 时用 C:\Program Files\GitHub CLI\gh.exe），再手动进下载模式用 esptool 烧录。
+
 ## 想做：
 - 暂无
 
@@ -29,6 +33,9 @@
 - [1797486780] 创建私有仓库 `f1515x/esp32-ble-km` 并推送代码，修复 CI 库路径后在远端编译通过（Run `49987253660`），未执行任何本地编译。
 - [1797487100] 下载独立版 Windows `esptool v5.7.0` 和 CI 编译产物 `.bin` 到本地，引导用户手动进入下载模式后通过 `COM3` 完成全片擦除与烧录（退出码 0，哈希校验通过），完整日志写入 `flash_ble_km.log`。
 - [1797487315] 通过 `send_cmd.ps1 status` 验证板子已正常启动并开启蓝牙广播（返回 `STATUS: ADVERTISING`，蓝牙名 `ESP32-KM`）。
+
+- [1797496251] 给固件加 unpair 串口命令（提交 7169d1a），CI 编译通过（Run 50009156829），下载产物并全片擦除烧录（哈希校验通过），unpair 实测返回 OK 并重启重新广播。
+- [1797496251] 用户确认 iPhone 已能搜到并连上 ESP32-KM。未执行任何本地编译。
 
 ## 没做：
 - 暂无
