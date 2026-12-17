@@ -1,6 +1,7 @@
 drivers/
 tools/
 firmware/
+libs/
 *.cab
 *.zip
 *.log

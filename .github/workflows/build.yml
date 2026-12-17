@@ -16,6 +16,14 @@ jobs:
       - name: Setup Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
+      - name: Cache Arduino ESP32 core
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-esp32-v1
+
       - name: Install ESP32 core and libraries
         run: |
           arduino-cli config init --overwrite
@@ -23,14 +31,14 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp32:esp32
           arduino-cli lib install "NimBLE-Arduino" "Callback"
-          USER_DIR="$(arduino-cli config dump --format json | jq -r '.directories.user')"
-          mkdir -p "$USER_DIR/libraries"
-          git clone --depth 1 https://github.com/Mystfit/ESP32-BLE-CompositeHID.git "$USER_DIR/libraries/ESP32-BLE-CompositeHID"
+          rm -rf libs/ESP32-BLE-CompositeHID
+          git clone --depth 1 https://github.com/Mystfit/ESP32-BLE-CompositeHID.git libs/ESP32-BLE-CompositeHID
 
       - name: Compile sketch and export binaries
         run: |
           arduino-cli compile \
             --fqbn esp32:esp32:esp32:FlashMode=dio,FlashFreq=40,FlashSize=4M,PartitionScheme=huge_app \
+            --library libs/ESP32-BLE-CompositeHID \
             --export-binaries \
             esp32_ble_km
           ls -lh esp32_ble_km/build/esp32.esp32.esp32/
