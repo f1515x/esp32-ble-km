@@ -6,7 +6,15 @@
 
 ## 问题2及解决模板：iPhone 蓝牙搜不到 ESP32（插在 38P 扩展板上）
 
-- [1797486061] 遇到的问题：ESP32 上电后 iPhone 蓝牙搜不到设备。通用排查步骤：1）先用 115200 波特率读取串口日志，确认板子里当前运行的是什么固件（本次实测板子里是出厂残留的 `ethernet_basic` 网口测试固件，且因找不到以太网芯片每 1 秒崩溃重启，根本没开蓝牙）；2）38P 扩展板只是引脚底板，不含蓝牙芯片，蓝牙必须由 ESP32 烧录对应 BLE 固件开启；3）iPhone 不支持传统经典蓝牙串口（SPP），连接 ESP32 需使用低功耗蓝牙（BLE），且自定义 BLE 设备需在 App Store 安装 **LightBlue** 或 **nRF Connect** 扫描，不能只在 iOS“设置 -> 蓝牙”里找（除非刷的是 BLE HID 键鼠等标准外设固件）。
+- [1797486061] 遇到的问题：ESP32 上电后 iPhone 蓝牙搜不到设备。通用排查步骤：1）先用 115200 波特率读取串口日志，确认板子里当前运行的是什么固件（本次实测板子里是出厂残留的 `ethernet_basic` 网口测试固件，且因找不到以太网芯片每 1 秒崩溃重启，根本没开蓝牙）；2）38P 扩展板只是引脚底板，不含蓝牙芯片，蓝牙必须由 ESP32 烧录对应 BLE 固件开启；3）iPhone 不支持传统经典蓝牙串口（SPP），连接 ESP32 需使用低功耗蓝牙（BLE）；如果是标准 BLE HID 外设（如键盘/键鼠，Appearance 设为 `0x03C1`），会在 iPhone“设置 → 蓝牙”里直接出现，鼠标指针需开启“辅助触控（AssistiveTouch）”。
+
+## 问题3及解决模板：GitHub Actions 中 arduino-cli v1 解析用户库路径为 null
+
+- [1797486780] 遇到的问题：在 GitHub Actions 里用 `arduino-cli config dump --format json | jq -r '.directories.user'` 拿到 `null`，导致 `git clone` 进了错误目录，编译报错找不到 `BleCompositeHID.h`。通用解决步骤：直接把第三方源码库克隆到工作区子目录（如 `libs/ESP32-BLE-CompositeHID`），并在 `arduino-cli compile` 命令里显式传 `--library libs/ESP32-BLE-CompositeHID`，同时用 `actions/cache@v4` 缓存 `~/.arduino15`。
+
+## 问题4及解决模板：38P ESP32 烧录报错 Wrong boot mode detected (0x13)
+
+- [1797487315] 遇到的问题：直接运行 `esptool` 默认自动复位烧录时，板子返回 `Wrong boot mode detected (0x13)! The chip needs to be in download mode.`。通用解决步骤：手动让板子进下载模式（按住 `BOOT` 不放 → 短按一下 `EN` 松开 → 再松开 `BOOT`），然后用 `esptool --before no-reset --after hard-reset write-flash --erase-all ...` 在单次连接内完成擦除与烧录。
 
 ## 想做：
 - 暂无
@@ -17,10 +25,13 @@
 - [1797485700] 编写提权安装脚本 `install_ch340.ps1`，通过 UAC 提权执行 `pnputil /add-driver ... /install`，驱动成功入库（`oem13.inf`）并绑定到开发板，退出码为 0。
 - [1797485712] 验证设备状态恢复正常：`USB-SERIAL CH340 (COM3)`，状态 `OK`（`CM_PROB_NONE`），并把完整安装和验证日志写入 `ch340_driver_install.log`。
 - [1797486061] 读取 `COM3`（115200 波特率）实测启动日志并保存到 `esp32_boot_check.log`，查明板子当前刷的是 2019 年的 `ethernet_basic` 固件且持续报错重启，未开启蓝牙广播。
-- [1797486120] 向用户说明 iPhone 蓝牙搜不到的 3 个原因（板子无蓝牙固件且在重启、38P 扩展板本身无蓝牙、iOS 需用 BLE + LightBlue/nRF Connect 扫描），用户确认暂不烧录测试固件，后续自行开发。
+- [1797486400] 在 GitHub 检索开源 ESP32 BLE 键鼠方案，选定活跃维护且 MIT 协议的 `Mystfit/ESP32-BLE-CompositeHID` + `h2zero/NimBLE-Arduino` + `tomstewart89/Callback`，编写串口控制的 BLE 键鼠二合一固件 `esp32_ble_km/esp32_ble_km.ino`、串口发送脚本 `send_cmd.ps1` 与 GitHub Actions 远端编译配置 `.github/workflows/build.yml`。
+- [1797486780] 创建私有仓库 `f1515x/esp32-ble-km` 并推送代码，修复 CI 库路径后在远端编译通过（Run `49987253660`），未执行任何本地编译。
+- [1797487100] 下载独立版 Windows `esptool v5.7.0` 和 CI 编译产物 `.bin` 到本地，引导用户手动进入下载模式后通过 `COM3` 完成全片擦除与烧录（退出码 0，哈希校验通过），完整日志写入 `flash_ble_km.log`。
+- [1797487315] 通过 `send_cmd.ps1 status` 验证板子已正常启动并开启蓝牙广播（返回 `STATUS: ADVERTISING`，蓝牙名 `ESP32-KM`）。
 
 ## 没做：
-- [1797486120] 暂不烧录 BLE 测试固件（用户选择后续自行用 Arduino / ESP-IDF 编写程序）。
+- 暂无
 
 ## 在做：
 - 暂无
