@@ -11,6 +11,7 @@
 #include <BleCompositeHID.h>
 #include <KeyboardDevice.h>
 #include <MouseDevice.h>
+#include <NimBLEDevice.h>
 
 static constexpr uint16_t BLE_APPEARANCE_HID_KEYBOARD = 0x03C1;
 
@@ -97,6 +98,7 @@ static void printHelp() {
     Serial.println("  move <dx> <dy>   - Move mouse cursor");
     Serial.println("  scroll <dy>      - Vertical mouse scroll");
     Serial.println("  click|rclick     - Left / right mouse click");
+    Serial.println("  unpair           - Delete all BLE bonds and reboot");
     Serial.println("  help             - Show this help");
 }
 
@@ -107,6 +109,14 @@ static void handleCommand(String line) {
     }
     if (line.equalsIgnoreCase("status")) {
         Serial.println(compositeHID.isConnected() ? "STATUS: CONNECTED" : "STATUS: ADVERTISING");
+        return;
+    }
+    if (line.equalsIgnoreCase("unpair")) {
+        NimBLEDevice::deleteAllBonds();
+        Serial.println("OK: all bonds deleted, rebooting");
+        Serial.flush();
+        delay(200);
+        ESP.restart();
         return;
     }
     if (!compositeHID.isConnected()) {
