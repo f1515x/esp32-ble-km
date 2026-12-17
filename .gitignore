@@ -1,0 +1,8 @@
+drivers/
+tools/
+firmware/
+*.cab
+*.zip
+*.log
+install_ch340.ps1
+esp32_ble_km/build/
