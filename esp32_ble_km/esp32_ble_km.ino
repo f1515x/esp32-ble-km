@@ -29,6 +29,7 @@ struct AsciiKey {
 static void printHelp();
 static void handleCommand(String line);
 static bool mapAsciiToHid(char ch, AsciiKey& out);
+static bool mapKeyName(const String& token, uint8_t& outCode);
 static void tapKey(uint8_t keyCode, uint8_t modifier = 0);
 static void typeText(const String& text);
 static void tapMediaKey(uint32_t mediaKey);
@@ -94,6 +95,8 @@ static void printHelp() {
     Serial.println("  status           - Show BLE connection status");
     Serial.println("  type <text>      - Type ASCII text");
     Serial.println("  enter|bs|tab|esc|space");
+    Serial.println("  home|spotlight   - iOS Cmd+H / Cmd+Space");
+    Serial.println("  cmd|ctrl <key>   - Modifier + key combo (e.g. cmd a, ctrl space)");
     Serial.println("  vol+|vol-|play   - Media keys");
     Serial.println("  move <dx> <dy>   - Move mouse cursor");
     Serial.println("  scroll <dy>      - Vertical mouse scroll");
@@ -154,6 +157,42 @@ static void handleCommand(String line) {
     if (line.equalsIgnoreCase("space")) {
         tapKey(KEY_SPACE);
         Serial.println("OK: space");
+        return;
+    }
+    if (line.equalsIgnoreCase("home")) {
+        tapKey(KEY_H, KEY_MOD_LMETA);
+        Serial.println("OK: home (Cmd+H)");
+        return;
+    }
+    if (line.equalsIgnoreCase("spotlight")) {
+        tapKey(KEY_SPACE, KEY_MOD_LMETA);
+        Serial.println("OK: spotlight (Cmd+Space)");
+        return;
+    }
+    if (line.startsWith("cmd ") || line.startsWith("CMD ")) {
+        String token = line.substring(4);
+        token.trim();
+        uint8_t keyCode = 0;
+        if (mapKeyName(token, keyCode)) {
+            tapKey(keyCode, KEY_MOD_LMETA);
+            Serial.print("OK: cmd+");
+            Serial.println(token);
+        } else {
+            Serial.println("ERR: usage: cmd <a-z|0-9|space|enter|tab|esc|bs>");
+        }
+        return;
+    }
+    if (line.startsWith("ctrl ") || line.startsWith("CTRL ")) {
+        String token = line.substring(5);
+        token.trim();
+        uint8_t keyCode = 0;
+        if (mapKeyName(token, keyCode)) {
+            tapKey(keyCode, KEY_MOD_LCTRL);
+            Serial.print("OK: ctrl+");
+            Serial.println(token);
+        } else {
+            Serial.println("ERR: usage: ctrl <a-z|0-9|space|enter|tab|esc|bs>");
+        }
         return;
     }
     if (line.equalsIgnoreCase("vol+")) {
@@ -262,13 +301,34 @@ static bool mapAsciiToHid(char ch, AsciiKey& out) {
     }
 }
 
+static bool mapKeyName(const String& token, uint8_t& outCode) {
+    if (token.equalsIgnoreCase("space")) { outCode = KEY_SPACE; return true; }
+    if (token.equalsIgnoreCase("enter")) { outCode = KEY_ENTER; return true; }
+    if (token.equalsIgnoreCase("tab")) { outCode = KEY_TAB; return true; }
+    if (token.equalsIgnoreCase("esc")) { outCode = KEY_ESC; return true; }
+    if (token.equalsIgnoreCase("bs")) { outCode = KEY_BACKSPACE; return true; }
+    if (token.length() == 1) {
+        char ch = token[0];
+        if (ch >= 'A' && ch <= 'Z') {
+            ch = static_cast<char>(ch - 'A' + 'a');
+        }
+        AsciiKey key{};
+        if (mapAsciiToHid(ch, key) && key.modifier == 0) {
+            outCode = key.code;
+            return true;
+        }
+    }
+    return false;
+}
+
 static void tapKey(uint8_t keyCode, uint8_t modifier) {
     if (modifier != 0) {
         keyboard->modifierKeyPress(modifier);
     }
     keyboard->keyPress(keyCode);
     keyboard->sendKeyReport();
-    delay(18);
+    // Modifier combos (e.g. Cmd+Space on iOS) need slightly longer hold time to register reliably.
+    delay(modifier != 0 ? 40 : 18);
     keyboard->keyRelease(keyCode);
     if (modifier != 0) {
         keyboard->modifierKeyRelease(modifier);
